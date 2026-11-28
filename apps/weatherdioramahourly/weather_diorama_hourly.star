@@ -158,8 +158,22 @@ def pixart(rows, pal):
         out.append(render.Row(children = cells))
     return render.Column(children = out)
 
+# the moon's near side as seen from the north: M = maria (grey seas), C = Tycho
+MOON_FACE = [
+    ".........",
+    ".........",
+    "..MM.M...",
+    "..MM.MM..",
+    ".M....MM.",
+    ".MM......",
+    "..M......",
+    "....C....",
+    ".........",
+]
+
 def moon_rows(phase):
-    # lit side follows the Northern Hemisphere view: waxing lights the right
+    # lit side follows the Northern Hemisphere view: waxing lights the right.
+    # The dark side keeps a faint earthshine so the whole disk reads at sun size.
     p = phase / 8.0
     c = math.cos(2 * math.pi * p)
     rows = []
@@ -169,16 +183,27 @@ def moon_rows(phase):
         row = ""
         for x in range(9):
             dx = x - 4
-            if dx * dx + dy * dy > 20:
+            d2 = dx * dx + dy * dy
+            if d2 > 20:
                 row += "."
-            elif (p <= 0.5 and dx > c * hw) or (p > 0.5 and dx < -c * hw):
-                row += "L"
+                continue
+            s = (dx - c * hw) if p <= 0.5 else (-c * hw - dx)
+            if s <= 0:
+                row += "E" if d2 >= 13 else "D"
+            elif s < 0.5:
+                row += "T"
+            elif MOON_FACE[y][x] != ".":
+                row += MOON_FACE[y][x]
+            elif d2 >= 13:
+                row += "R"
             else:
-                row += "D"
+                row += "L"
         rows.append(row)
     return rows
 
-MOON_PAL = {"L": "#F2EBD0", "D": "#1C2438"}
+# L lit, M seas, C crater, R lit rim, T shadow edge, D/E earthshine side and rim
+MOON_PAL = {"L": "#F2ECD8", "M": "#C6C0AE", "C": "#FFFFFF", "R": "#E2DCC8", "T": "#B0AA98", "D": "#222A3C", "E": "#2C3446"}
+SMOKE_MOON_PAL = {"L": "#F0A060", "M": "#C87C48", "C": "#FFC890", "R": "#E09458", "T": "#B07040", "D": "#2A1810", "E": "#341E14"}
 
 def at(x, y, child):
     return render.Padding(pad = (x, y, 0, 0), child = child)
@@ -235,7 +260,7 @@ def sun_or_moon(x0, w, tod, f, ph, smoke, star_count):
     return sun(x0, w, tod, f, smoke)
 
 def moon(x, y, phase, smoke = False):
-    return at(x, y, pixart(moon_rows(phase), {"L": "#F0A060", "D": "#2A1810"} if smoke else MOON_PAL))
+    return at(x, y, pixart(moon_rows(phase), SMOKE_MOON_PAL if smoke else MOON_PAL))
 
 def drift(f, wind = False):
     if wind:
